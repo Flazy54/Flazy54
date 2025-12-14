@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SongWriter Pro - v1.1</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        :root {
+            --font-main: 'Inter', system-ui, -apple-system, sans-serif;
+            --glass-light: rgba(255, 255, 255, 0.75); /* Более непрозрачный для читаемости */
+            --glass-dark: rgba(20, 20, 20, 0.75);
+            --border-light: rgba(0, 0, 0, 0.1);
+            --border-dark: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            font-family: var(--font-main);
+            transition: background 0.5s ease, color 0.5s ease;
+            overflow: hidden;
+        }
+
+        /* macOS Sequoia Style Backgrounds */
+        .bg-sequoia-light { background: linear-gradient(135deg, #E0C3FC 0%, #8EC5FC 100%); }
+        .bg-sequoia-dark { background: linear-gradient(135deg, #0f172a 0%, #334155 100%); }
+        .bg-sequoia-red-light { background: linear-gradient(135deg, #ffdde1 0%, #ee9ca7 100%); }
+        .bg-sequoia-red-dark { background: linear-gradient(135deg, #3E0000 0%, #1a0505 100%); }
+
+        /* Glassmorphism */
+        .glass-panel {
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .light-theme .glass-panel {
+            background: var(--glass-light);
+            border-color: var(--border-light);
+            color: #111; /* Almost black for better contrast */
+        }
+
+        .dark-theme .glass-panel {
+            background: var(--glass-dark);
+            border-color: var(--border-dark);
+            color: #f3f4f6;
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(0,0,0, 0.2); border-radius: 4px; }
+        .dark-theme ::-webkit-scrollbar-thumb { background: rgba(255,255,255, 0.2); }
+
+        /* Animations */
+        .fade-in { animation: fadeIn 0.4s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .input-hidden {
+            background: transparent;
+            border: none;
+            outline: none;
+            width: 100%;
+            resize: none;
+            font-family: 'Inter', sans-serif;
+        }
+        
+        /* Force black text in light mode for inputs */
+        .light-theme .input-hidden { color: #000000 !important; font-weight: 500; }
+        .light-theme ::placeholder { color: rgba(0,0,0, 0.4); }
+
+        /* Drag & Drop Styling */
+        .draggable-item { cursor: grab; }
+        .draggable-item:active { cursor: grabbing; }
+        .draggable-item.dragging { opacity: 0.5; transform: scale(0.98); }
+
+        /* Toast */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            background-color: #222;
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 12px;
+            position: fixed;
+            z-index: 100;
+            left: 50%;
+            bottom: 30px;
+            transform: translateX(-50%);
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        #toast.show { visibility: visible; opacity: 1; bottom: 50px; }
+    </style>
+</head>
+<body class="light-theme bg-sequoia-light h-screen w-screen flex flex-col items-center justify-center relative">
+
+    <div id="screen-onboarding" class="glass-panel rounded-3xl p-10 flex flex-col items-center gap-6 max-w-2xl w-full fade-in z-50 overflow-y-auto max-h-[90vh]">
+        <div class="text-center">
+            <h1 class="text-3xl font-bold mb-2">SongWriter Pro</h1>
+            <p class="text-sm font-medium opacity-60">v1.1</p>
+            <p class="opacity-80 mt-4">Выберите тему оформления:</p>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 w-full">
+            <button onclick="setTheme('light')" class="flex flex-col items-center gap-3 group hover:scale-105 transition-transform">
+                <div class="w-full aspect-video rounded-xl border-2 border-gray-300 bg-white shadow-sm group-hover:border-blue-500 relative"><div class="absolute inset-0 bg-blue-50/50"></div></div>
+                <span class="text-sm font-bold">Светлая</span>
+            </button>
+            <button onclick="setTheme('dark')" class="flex flex-col items-center gap-3 group hover:scale-105 transition-transform">
+                <div class="w-full aspect-video rounded-xl border-2 border-gray-600 bg-gray-900 shadow-sm group-hover:border-blue-500 relative"></div>
+                <span class="text-sm font-medium">Темная</span>
+            </button>
+            <button onclick="setTheme('red-light')" class="flex flex-col items-center gap-3 group hover:scale-105 transition-transform">
+                <div class="w-full aspect-video rounded-xl border-2 border-red-200 bg-red-50 shadow-sm group-hover:border-red-500 relative"></div>
+                <span class="text-sm font-medium">Красная (Свет)</span>
+            </button>
+            <button onclick="setTheme('red-dark')" class="flex flex-col items-center gap-3 group hover:scale-105 transition-transform">
+                <div class="w-full aspect-video rounded-xl border-2 border-red-900 bg-red-950 shadow-sm group-hover:border-red-500 relative"></div>
+                <span class="text-sm font-medium">Красная (Темн)</span>
+            </button>
+        </div>
+
+        <button onclick="goToStructure()" class="mt-4 px-8 py-3 bg-black dark:bg-white text-white dark:text-black rounded-full font-bold transition-all shadow-lg w-full max-w-md hover:opacity-80">
+            Начать работу
+        </button>
+    </div>
+
+    <div id="screen-structure" class="hidden glass-panel rounded-3xl p-6 md:p-8 flex flex-col gap-6 max-w-3xl w-full h-[85vh] fade-in relative z-40">
+        <div class="flex justify-between items-center border-b border-current/10 pb-4">
+            <div>
+                <h2 class="text-2xl font-bold">Структура</h2>
+                <p class="opacity-70 text-sm">Соберите скелет песни</p>
+            </div>
+            <button onclick="clearStructure()" class="text-red-500 hover:text-red-600 px-3 py-1 rounded-lg hover:bg-red-500/10 text-sm font-bold transition-colors">
+                Сбросить
+            </button>
+        </div>
+
+        <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
+            <button onclick="applyPreset('classic')" class="px-3 py-2 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 text-xs font-bold transition-colors whitespace-nowrap">
+                🎵 Классика
+            </button>
+             <button onclick="applyPreset('fast')" class="px-3 py-2 rounded-lg bg-black/5 dark:bg-white/10 hover:bg-black/10 text-xs font-bold transition-colors whitespace-nowrap">
+                🚀 Быстрая
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto pr-2 space-y-3" id="structure-list">
+            <div class="text-center opacity-50 py-10">Пусто... Добавьте блоки снизу</div>
+        </div>
+
+        <div class="border-t border-current/10 pt-4">
+            <div class="grid grid-cols-5 gap-1 mb-4">
+                <button onclick="addBlock('Intro')" class="p-2 rounded bg-indigo-100 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 font-bold text-xs">Интро</button>
+                <button onclick="addBlock('Verse')" class="p-2 rounded bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-bold text-xs">Куплет</button>
+                <button onclick="addBlock('Chorus')" class="p-2 rounded bg-pink-100 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300 font-bold text-xs">Припев</button>
+                <button onclick="addBlock('Bridge')" class="p-2 rounded bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 font-bold text-xs">Бридж</button>
+                <button onclick="addBlock('Outro')" class="p-2 rounded bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-bold text-xs">Аутро</button>
+            </div>
+            <button onclick="startEditor()" id="btn-start-editor" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-lg transition-all shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                Писать текст →
+            </button>
+        </div>
+    </div>
+
+    <div id="screen-editor" class="hidden w-full h-full max-w-[1600px] mx-auto p-2 md:p-4 flex-col gap-4 fade-in z-30">
+        
+        <div class="glass-panel rounded-2xl p-3 md:p-4 flex flex-col md:flex-row items-center justify-between gap-4 shrink-0">
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <button onclick="backToStructure()" class="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 transition-colors">
+                    <i class="ph ph-arrow-left text-xl"></i>
+                </button>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight">Редактор</h1>
+                    <div class="flex gap-2 text-[11px] opacity-70 font-mono">
+                        <span id="total-chars">0 симв.</span>
+                        <span>•</span>
+                        <span id="total-lines-count">0 строк</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex-1 w-full md:max-w-xl px-4 hidden md:block">
+                <div class="h-2 w-full bg-black/10 dark:bg-white/10 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-blue-500 w-0 transition-all duration-500"></div>
+                </div>
+            </div>
+
+            <div class="flex gap-2 w-full md:w-auto justify-end">
+                 <button onclick="toggleTheme()" class="p-2 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors" title="Сменить тему">
+                    <i class="ph ph-moon-stars text-xl"></i>
+                </button>
+                <button onclick="fullReset()" class="p-2 rounded-lg hover:bg-red-500/10 text-red-600 transition-colors" title="Стереть всё">
+                    <i class="ph ph-trash text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden h-full">
+            
+            <div class="flex-1 glass-panel rounded-2xl flex flex-col overflow-hidden w-full md:w-1/2 order-2 md:order-1">
+                <div class="p-3 border-b border-current/10 bg-white/50 dark:bg-black/20 backdrop-blur-md sticky top-0 z-10 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold flex items-center gap-2"><i class="ph ph-music-notes-simple"></i> Чистовик</span>
+                    </div>
+                    
+                    <div class="flex gap-2">
+                         <button onclick="smartPaste()" class="px-3 py-1.5 rounded-lg bg-green-500/10 hover:bg-green-500/20 text-green-700 dark:text-green-400 text-xs font-bold flex items-center gap-1 transition-colors" title="Вставить текст с разметкой [Куплет]...">
+                            <i class="ph ph-magic-wand"></i> Вставить (Smart)
+                        </button>
+                        <button onclick="copyAllText()" class="px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-700 dark:text-blue-400 text-xs font-bold flex items-center gap-1 transition-colors">
+                            <i class="ph ph-copy"></i> Копировать всё
+                        </button>
+                    </div>
+                </div>
+                <div id="final-editor-container" class="flex-1 overflow-y-auto p-4 space-y-6 scroll-smooth pb-32">
+                    </div>
+            </div>
+
+            <div class="flex-1 glass-panel rounded-2xl flex flex-col overflow-hidden w-full md:w-1/2 order-1 md:order-2 h-1/3 md:h-auto">
+                <div class="p-3 border-b border-current/10 bg-white/50 dark:bg-black/20 backdrop-blur-md sticky top-0 z-10 flex justify-between items-center">
+                    <h3 class="font-bold flex items-center gap-2 text-gray-700 dark:text-gray-200">
+                        <i class="ph ph-pencil-simple"></i>
+                        Черновик
+                    </h3>
+                    <button onclick="copyDraft()" class="px-3 py-1.5 rounded-lg bg-gray-500/10 hover:bg-gray-500/20 text-current text-xs font-bold flex items-center gap-2 transition-colors border border-current/10">
+                        <i class="ph ph-copy"></i> Скопировать
+                    </button>
+                </div>
+                <textarea id="draft-area" class="flex-1 w-full h-full bg-transparent p-4 outline-none resize-none font-mono text-sm leading-relaxed text-black dark:text-gray-200 placeholder-gray-500/50" placeholder="Место для идей, рифм и мусора..."></textarea>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="toast">Уведомление</div>
+
+    <script>
+        // --- Configuration & State ---
+        let state = {
+            theme: 'light',
+            structure: [],
+            draftContent: '',
+            contentStore: {}
+        };
+
+        // Static classes for stability
+        const TYPE_STYLES = {
+            'Intro':   { name: 'Интро',  bg: 'bg-indigo-500/20', text: 'text-indigo-700 dark:text-indigo-300', border: 'border-indigo-500/30' },
+            'Verse':   { name: 'Куплет', bg: 'bg-blue-500/20',   text: 'text-blue-700 dark:text-blue-300',   border: 'border-blue-500/30' },
+            'Chorus':  { name: 'Припев', bg: 'bg-pink-500/20',   text: 'text-pink-700 dark:text-pink-300',   border: 'border-pink-500/30' },
+            'Bridge':  { name: 'Бридж',  bg: 'bg-orange-500/20', text: 'text-orange-700 dark:text-orange-300', border: 'border-orange-500/30' },
+            'Outro':   { name: 'Аутро',  bg: 'bg-purple-500/20', text: 'text-purple-700 dark:text-purple-300', border: 'border-purple-500/30' }
+        };
+
+        const defaultQuads = { 'Intro':1, 'Verse':4, 'Chorus':2, 'Bridge':1, 'Outro':1 };
+
+        // DOM
+        const screens = {
+            onboarding: document.getElementById('screen-onboarding'),
+            structure: document.getElementById('screen-structure'),
+            editor: document.getElementById('screen-editor')
+        };
+        const structureList = document.getElementById('structure-list');
+        const startEditorBtn = document.getElementById('btn-start-editor');
+        const finalContainer = document.getElementById('final-editor-container');
+        const draftArea = document.getElementById('draft-area');
+
+        // --- Init ---
+        function init() {
+            loadState();
+            setTheme(state.theme, false);
+            if (state.structure && state.structure.length > 0) {
+                screens.onboarding.classList.add('hidden');
+                startEditor();
+            }
+        }
+
+        // --- Persistence ---
+        function saveState() {
+            localStorage.setItem('swp_v1_1', JSON.stringify(state));
+        }
+        function loadState() {
+            const data = localStorage.getItem('swp_v1_1');
+            if (data) state = { ...state, ...JSON.parse(data) };
+        }
+
+        function fullReset() {
+            if(confirm('Удалить весь текст и структуру?')) {
+                state.structure = [];
+                state.contentStore = {};
+                state.draftContent = '';
+                saveState();
+                location.reload();
+            }
+        }
+
+        // --- Theme ---
+        function setTheme(theme, save = true) {
+            state.theme = theme;
+            document.body.className = ''; // Clear all
+            
+            const baseClass = theme.includes('dark') ? 'dark-theme' : 'light-theme';
+            let bgClass = 'bg-sequoia-light';
+            
+            if (theme === 'dark') bgClass = 'bg-sequoia-dark';
+            else if (theme === 'red-light') bgClass = 'bg-sequoia-red-light';
+            else if (theme === 'red-dark') bgClass = 'bg-sequoia-red-dark';
+
+            document.body.classList.add(baseClass, bgClass, 'h-screen', 'w-screen', 'flex', 'flex-col', 'items-center', 'justify-center', 'relative');
+            
+            if (save) saveState();
+        }
+
+        function toggleTheme() {
+            const themes = ['light', 'dark', 'red-light', 'red-dark'];
+            const idx = themes.indexOf(state.theme);
+            setTheme(themes[(idx + 1) % themes.length]);
+        }
+
+        // --- Navigation ---
+        function goToStructure() {
+            screens.onboarding.classList.add('hidden');
+            screens.structure.classList.remove('hidden');
+        }
+        function backToStructure() {
+            screens.editor.classList.add('hidden');
+            screens.editor.classList.remove('flex');
+            screens.structure.classList.remove('hidden');
+        }
+        function startEditor() {
+            if (state.structure.length === 0) return;
+            screens.structure.classList.add('hidden');
+            screens.editor.classList.remove('hidden');
+            screens.editor.classList.add('flex');
+            draftArea.value = state.draftContent || '';
+            renderEditor();
+            updateProgress();
+        }
+
+        // --- Structure Builder ---
+        function addBlock(type) {
+            state.structure.push({
+                id: Date.now().toString(36) + Math.random().toString(36).substr(2),
+                type: type,
+                quads: defaultQuads[type]
+            });
+            renderStructureList();
+            saveState();
+        }
+
+        function removeBlock(idx) {
+            state.structure.splice(idx, 1);
+            renderStructureList();
+            saveState();
+        }
+
+        function updateQuads(idx, count) {
+            state.structure[idx].quads = count;
+            renderStructureList();
+            saveState();
+        }
+
+        function clearStructure() {
+            state.structure = [];
+            state.contentStore = {};
+            renderStructureList();
+            saveState();
+        }
+
+        function applyPreset(name) {
+            state.structure = [];
+            if(name === 'classic') {
+                 ['Intro','Verse','Chorus','Verse','Intro','Chorus'].forEach((t, i) => {
+                    let q = defaultQuads[t];
+                    if(i===1) q=4; if(i===2) q=2; if(i===3) q=3;
+                    state.structure.push({ id: Math.random().toString(), type: t, quads: q });
+                 });
+            } else {
+                 ['Verse','Chorus','Verse','Chorus'].forEach(t => {
+                    state.structure.push({ id: Math.random().toString(), type: t, quads: 2 });
+                 });
+            }
+            renderStructureList();
+            saveState();
+        }
+
+        // --- Render Structure List (Draggable) ---
+        let draggedIdx = null;
+
+        function renderStructureList() {
+            structureList.innerHTML = '';
+            startEditorBtn.disabled = state.structure.length === 0;
+            startEditorBtn.style.opacity = state.structure.length === 0 ? '0.5' : '1';
+
+            if(state.structure.length === 0) {
+                structureList.innerHTML = `<div class="text-center opacity-50 py-10">Добавьте блоки для начала</div>`;
+                return;
+            }
+
+            state.structure.forEach((block, idx) => {
+                const styles = TYPE_STYLES[block.type];
+                const el = document.createElement('div');
+                el.className = `glass-panel bg-white/50 dark:bg-black/20 p-3 rounded-xl flex flex-col gap-2 draggable-item group border-l-4 ${styles.border}`;
+                el.draggable = true;
+
+                // Drag Logic
+                el.addEventListener('dragstart', () => { draggedIdx = idx; el.classList.add('dragging'); });
+                el.addEventListener('dragend', () => { el.classList.remove('dragging'); draggedIdx = null; });
+                el.addEventListener('dragover', (e) => { e.preventDefault(); });
+                el.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    if(draggedIdx !== null && draggedIdx !== idx) {
+                        const item = state.structure.splice(draggedIdx, 1)[0];
+                        state.structure.splice(idx, 0, item);
+                        renderStructureList();
+                        saveState();
+                    }
+                });
+
+                // Quad Buttons Helper
+                const qBtns = [1,2,4,8].map(n => 
+                    `<button onclick="updateQuads(${idx}, ${n})" class="w-6 h-6 rounded flex items-center justify-center text-[10px] font-bold transition-all ${block.quads === n ? 'bg-black text-white dark:bg-white dark:text-black' : 'bg-black/5 hover:bg-black/10 dark:bg-white/10'}">${n}</button>`
+                ).join('');
+
+                el.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="cursor-grab opacity-40 hover:opacity-100"><i class="ph ph-dots-six-vertical"></i></div>
+                            <div class="px-2 py-1 rounded text-xs font-bold uppercase tracking-wider ${styles.bg} ${styles.text}">${styles.name}</div>
+                        </div>
+                        <button onclick="removeBlock(${idx})" class="text-red-400 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-500/10 p-1 rounded"><i class="ph ph-trash"></i></button>
+                    </div>
+                    <div class="flex items-center gap-2 pl-7">
+                        <span class="text-[10px] opacity-50 uppercase font-bold">Четверостиший:</span>
+                        <div class="flex gap-1">${qBtns}</div>
+                    </div>
+                `;
+                structureList.appendChild(el);
+            });
+        }
+
+        // --- Main Editor Logic ---
+        function getKey(block, q, l) {
+            if(block.type === 'Chorus') return `chorus-q${q}-l${l}`; // Chorus sync
+            return `${block.id}-q${q}-l${l}`;
+        }
+
+        function saveLine(key, text) {
+            state.contentStore[key] = text;
+            // Sync Choruses
+            if(key.startsWith('chorus-')) {
+                document.querySelectorAll(`input[data-key="${key}"]`).forEach(inp => {
+                    if(inp.value !== text) {
+                        inp.value = text;
+                        updateInputStats(inp, text);
+                    }
+                });
+            }
+            updateProgress();
+            saveState();
+        }
+
+        function clearBlock(blockIdx) {
+            if(!confirm('Очистить этот блок?')) return;
+            const block = state.structure[blockIdx];
+            for(let q=0; q<block.quads; q++) {
+                for(let l=0; l<4; l++) {
+                    saveLine(getKey(block, q, l), '');
+                }
+            }
+            renderEditor(); // Re-render to clear
+        }
+
+        function renderEditor() {
+            finalContainer.innerHTML = '';
+            state.structure.forEach((block, bIdx) => {
+                const styles = TYPE_STYLES[block.type];
+                
+                const wrapper = document.createElement('div');
+                wrapper.className = 'mb-6';
+                
+                // Block Header
+                const header = document.createElement('div');
+                header.className = `flex items-center justify-between mb-2 px-1 ${styles.text}`;
+                header.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold uppercase bg-current px-2 py-0.5 rounded text-white/90">${styles.name}</span>
+                        ${block.type === 'Chorus' ? '<i class="ph ph-arrows-clockwise text-xs" title="Синхронизация"></i>' : ''}
+                    </div>
+                    <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                         <button onclick="clearBlock(${bIdx})" class="p-1 hover:bg-black/5 rounded" title="Очистить блок"><i class="ph ph-eraser"></i></button>
+                    </div>
+                `;
+                wrapper.appendChild(header);
+
+                // Quads
+                for(let q=0; q<block.quads; q++) {
+                    const quad = document.createElement('div');
+                    quad.className = `bg-white/60 dark:bg-white/5 rounded-xl p-3 mb-2 border border-transparent focus-within:border-blue-500/30 transition-colors`;
+                    
+                    for(let l=0; l<4; l++) {
+                        const key = getKey(block, q, l);
+                        const val = state.contentStore[key] || '';
+                        
+                        const row = document.createElement('div');
+                        row.className = 'flex items-center gap-2 mb-1 last:mb-0';
+                        
+                        const inp = document.createElement('input');
+                        inp.type = 'text';
+                        inp.className = 'input-hidden leading-relaxed';
+                        inp.value = val;
+                        inp.dataset.key = key;
+                        inp.dataset.bIdx = bIdx;
+                        inp.dataset.qIdx = q;
+                        inp.dataset.lIdx = l;
+                        inp.placeholder = '...';
+                        
+                        // Events
+                        inp.addEventListener('input', (e) => {
+                            saveLine(key, e.target.value);
+                            updateInputStats(e.target, e.target.value);
+                        });
+                        inp.addEventListener('keydown', (e) => {
+                            if(e.key === 'Enter') {
+                                const all = Array.from(finalContainer.querySelectorAll('input'));
+                                const next = all[all.indexOf(inp) + 1];
+                                if(next) next.focus();
+                            }
+                        });
+
+                        const count = document.createElement('span');
+                        count.className = 'text-[9px] font-mono opacity-30 w-4 text-right syl-count';
+                        
+                        row.appendChild(document.createTextNode((l+1)+'.'));
+                        row.appendChild(inp);
+                        row.appendChild(count);
+                        quad.appendChild(row);
+
+                        // Initial stat
+                        updateInputStats(inp, val);
+                    }
+                    wrapper.appendChild(quad);
+                }
+                
+                // Wrapper hover effect wrapper
+                const outer = document.createElement('div');
+                outer.className = 'group section-block';
+                outer.appendChild(wrapper);
+                finalContainer.appendChild(outer);
+            });
+        }
+
+        function updateInputStats(inp, text) {
+            const row = inp.parentElement;
+            const count = row.querySelector('.syl-count');
+            const syl = (text.match(/[аеёиоуыэюяaeiouy]/gi) || []).length;
+            count.innerText = syl || '';
+            count.style.color = syl > 0 ? '#3b82f6' : 'inherit';
+        }
+
+        // --- Copy Logic (Updated) ---
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.innerText = msg;
+            t.className = 'show';
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        function copyDraft() {
+            navigator.clipboard.writeText(draftArea.value).then(() => showToast('Черновик скопирован!'));
+        }
+
+        function copyAllText() {
+            let res = '';
+            state.structure.forEach(block => {
+                res += `[${TYPE_STYLES[block.type].name}]\n`;
+                for(let q=0; q<block.quads; q++) {
+                    for(let l=0; l<4; l++) {
+                        const key = getKey(block, q, l);
+                        let val = (state.contentStore[key] || '').trim();
+                        // Если строка пустая - ставим "x"
+                        if(!val) val = 'x';
+                        res += val + '\n';
+                    }
+                    res += '\n'; // Отступ между четверостишьями
+                }
+            });
+            navigator.clipboard.writeText(res).then(() => showToast('Чистовик скопирован!'));
+        }
+
+        // --- Smart Paste Logic ---
+        async function smartPaste() {
+            try {
+                const text = await navigator.clipboard.readText();
+                if(!text) return;
+
+                if(!confirm('Вставка с разметкой заполнит текущие блоки текстом из буфера. Продолжить?')) return;
+
+                // Simple parser
+                // Split by [Header]
+                // Note: This logic tries to fill existing structure first
+                
+                const lines = text.split(/\r?\n/);
+                let currentBlockIdx = -1;
+                let currentQuadIdx = 0;
+                let currentLineIdx = 0;
+                
+                // Helper to find next matching block in structure
+                const findNextBlock = (startIdx, typeName) => {
+                    for(let i = startIdx + 1; i < state.structure.length; i++) {
+                        // Check localized names
+                        const structName = TYPE_STYLES[state.structure[i].type].name.toLowerCase();
+                        if(structName === typeName.toLowerCase() || typeName.toLowerCase().includes(structName)) {
+                            return i;
+                        }
+                    }
+                    return -1;
+                };
+
+                for(let line of lines) {
+                    line = line.trim();
+                    if(!line) continue;
+
+                    // Detect Header like [Куплет] or [Intro]
+                    const headerMatch = line.match(/^\[(.*?)\]/);
+                    if(headerMatch) {
+                        // Find matching block
+                        const name = headerMatch[1];
+                        const nextIdx = findNextBlock(currentBlockIdx, name);
+                        
+                        if(nextIdx !== -1) {
+                            currentBlockIdx = nextIdx;
+                            currentQuadIdx = 0;
+                            currentLineIdx = 0;
+                        }
+                        continue;
+                    }
+
+                    // If we are inside a block, fill lines
+                    if(currentBlockIdx !== -1 && currentBlockIdx < state.structure.length) {
+                        const block = state.structure[currentBlockIdx];
+                        
+                        // Safety check for bounds
+                        if(currentQuadIdx < block.quads) {
+                             const key = getKey(block, currentQuadIdx, currentLineIdx);
+                             // Don't paste "x" placeholders back
+                             if(line !== 'x') {
+                                 saveLine(key, line);
+                             }
+
+                             currentLineIdx++;
+                             if(currentLineIdx >= 4) {
+                                 currentLineIdx = 0;
+                                 currentQuadIdx++;
+                             }
+                        }
+                    }
+                }
+                
+                renderEditor();
+                showToast('Текст распределен!');
+                
+            } catch(e) {
+                alert('Ошибка доступа к буферу обмена или парсинга');
+                console.error(e);
+            }
+        }
+
+        // --- Stats ---
+        function updateProgress() {
+            let filled = 0, total = 0, chars = 0;
+            state.structure.forEach(b => {
+                total += b.quads * 4;
+                for(let q=0; q<b.quads; q++) {
+                    for(let l=0; l<4; l++) {
+                        const val = state.contentStore[getKey(b,q,l)] || '';
+                        if(val.trim()) filled++;
+                        chars += val.length;
+                    }
+                }
+            });
+            
+            const pct = total ? Math.round((filled/total)*100) : 0;
+            document.getElementById('progress-bar').style.width = pct + '%';
+            document.getElementById('total-chars').innerText = chars + ' симв.';
+            document.getElementById('total-lines-count').innerText = total + ' строк';
+        }
+
+        // Draft Auto-save
+        draftArea.addEventListener('input', (e) => {
+            state.draftContent = e.target.value;
+            saveState();
+        });
+
+        // Run
+        init();
+
+    </script>
+</body>
+</html>
